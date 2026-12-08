@@ -9,3 +9,4 @@ tunnel/
 *-backup-*/
 .venv/
 venv/
+*.log
