@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+*.pem
+*.key
+tunnel/
+*.exe
+*-backup-*/
+.venv/
+venv/
