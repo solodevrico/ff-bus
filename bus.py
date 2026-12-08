@@ -35,6 +35,7 @@ def load_notes():
 
 def lm_adapter(model, message, url=LM_URL):
     notes = load_notes()
+    print("NOTES:", notes[:100] if notes else "NONE", flush=True)
     full = notes + message if notes else message
     result = post_json(url, {'model': model, 'messages': [
         {'role': 'user', 'content': full}], 'stream': False,
