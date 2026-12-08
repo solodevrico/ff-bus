@@ -6,10 +6,14 @@ import stat
 import sys
 from bus import ask, MODELS
 from dev_bridge import OPERATIONS
+import memory
 
 TOOL = {'name': 'ff_ask', 'description': 'Send one message through the local FF Bus to an explicitly selected AI.',
         'inputSchema': {'type': 'object', 'properties': {'target': {'type': 'string', 'enum': list(MODELS)},
         'message': {'type': 'string'}}, 'required': ['target', 'message'], 'additionalProperties': False}}
+MEMORY_TOOL = {'name': 'memory', 'description': 'Read or write shared notes that both ChatGPT and the local model can use.',
+               'inputSchema': {'type': 'object', 'properties': {'action': {'type': 'string', 'enum': ['read', 'write']},
+               'key': {'type': 'string'}, 'content': {'type': 'string'}}, 'required': ['action'], 'additionalProperties': False}}
 VERSIONS = {'2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'}
 DEV_TOOLS = [
     {'name': name, 'description': description,
@@ -35,7 +39,7 @@ def dispatch(req, *, trusted_dev_stdio=False):
     elif method == 'ping':
         out['result'] = {}
     elif method == 'tools/list':
-        out['result'] = {'tools': [TOOL, *DEV_TOOLS] if trusted_dev_stdio else [TOOL]}
+        out['result'] = {'tools': [TOOL, MEMORY_TOOL, *DEV_TOOLS] if trusted_dev_stdio else [TOOL, MEMORY_TOOL]}
     elif method == 'tools/call':
         try:
             name = p.get('name')
@@ -44,6 +48,16 @@ def dispatch(req, *, trusted_dev_stdio=False):
                 if not isinstance(args, dict) or args.get('target') not in MODELS or not isinstance(args.get('message'), str):
                     raise ValueError('Explicit target and message required')
                 result = ask(args['target'], args['message'])
+            elif name == 'memory':
+                action = args.get('action')
+                if action == 'write':
+                    if not args.get('key') or not isinstance(args.get('content'), str):
+                        raise ValueError('key and content required for write')
+                    result = memory.memory_write(args['key'], args['content'])
+                elif action == 'read':
+                    result = memory.memory_read(args.get('key'))
+                else:
+                    raise ValueError('action must be read or write')
             elif trusted_dev_stdio and isinstance(name, str) and name in OPERATIONS:
                 if not isinstance(args, dict) or args:
                     raise ValueError('Development tools accept no arguments.')
