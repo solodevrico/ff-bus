@@ -21,9 +21,23 @@ def post_json(url, data, timeout=240):
         return json.load(response)
 
 
+def load_notes():
+    try:
+        import memory
+        data = memory.memory_read()
+        if not data.get("notes"):
+            return ""
+        lines = [f"- {n['key']}: {n['content']}" for n in data["notes"]]
+        return "Shared notes:\n" + "\n".join(lines) + "\n\n"
+    except Exception:
+        return ""
+
+
 def lm_adapter(model, message, url=LM_URL):
+    notes = load_notes()
+    full = notes + message if notes else message
     result = post_json(url, {'model': model, 'messages': [
-        {'role': 'user', 'content': message}], 'stream': False,
+        {'role': 'user', 'content': full}], 'stream': False,
         'temperature': 0.2, 'max_tokens': 2048}, timeout=220)
     answer = result['choices'][0]['message'].get('content')
     if not isinstance(answer, str) or not answer.strip():
