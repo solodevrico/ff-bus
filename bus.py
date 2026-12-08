@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HOST = '127.0.0.1'
 PORT = 8765
 LM_URL = 'http://127.0.0.1:1234/v1/chat/completions'
-MODELS = {'qwen': 'qwen/qwen3.5-9b', 'gemma': 'google/gemma-4-e4b'}
+MODELS = {'qwen': 'qwen2.5-1.5b-instruct', 'gemma': 'google/gemma-4-e4b'}
 MAX_BODY = 65536
 
 
