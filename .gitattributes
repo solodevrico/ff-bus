@@ -1,2 +1,4 @@
 * text=auto
 *.bat text eol=crlf
+privacy_gateway.py -text
+test_privacy_gateway.py -text
