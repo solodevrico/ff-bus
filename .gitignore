@@ -10,3 +10,6 @@ tunnel/
 .venv/
 venv/
 *.log
+.a1_cache.md
+.a1_cache.md.tmp
+memory.db

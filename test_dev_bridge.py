@@ -19,9 +19,9 @@ def request(method, params=None, *, trusted=False):
 class DevBridgeTests(unittest.TestCase):
     def test_discovery_and_calls_require_trusted_transport(self):
         dev_tools = {'ff_dev_status', 'ff_list_files', 'ff_run_tests'}
-        self.assertEqual({tool['name'] for tool in request('tools/list')['tools']}, {'ff_ask'})
+        self.assertEqual({tool['name'] for tool in request('tools/list')['tools']}, {'ff_ask', 'memory'})
         self.assertEqual({tool['name'] for tool in request('tools/list', trusted=True)['tools']},
-                         dev_tools | {'ff_ask'})
+                         dev_tools | {'ff_ask', 'memory'})
         for name in dev_tools:
             with self.subTest(name=name):
                 result = request('tools/call', {'name': name, 'trusted_dev_stdio': True})

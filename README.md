@@ -107,6 +107,16 @@ The bus listens on `http://127.0.0.1:8765`.
 }
 ```
 
+### `GET /a1`
+
+Status of the A1 shared working context. See [A1 shared working context](#a1-shared-working-context).
+
+### `POST /v1/chat/completions`
+
+OpenAI-compatible passthrough to LM Studio, streaming included, with the A1 context injected.
+`model` may be `qwen` or `gemma` or a full LM Studio model name. `GET /v1/models` is passed
+through as well.
+
 ### `POST /ask`
 
 Request envelope:
@@ -147,6 +157,61 @@ Errors:
 
 For `400` and `502`, the body is `{"id": <id or null>, "status": "error", "error": "<detail>"}`.
 For `404`, it is `{"error": "Unknown route"}`.
+
+## A1 shared working context
+
+The bus can start every chat with the latest `A1.md` from the private repo
+`solodevrico/a1-context` (branch `main`) as system context, so local models see it without any
+pasting. It applies to every chat the bus handles: `POST /ask` (the interactive client and the
+MCP `ff_ask` tool) and the OpenAI-compatible passthrough `POST /v1/chat/completions`, streaming
+included. Point any OpenAI-compatible client at `http://127.0.0.1:8765/v1` instead of LM Studio's
+`http://127.0.0.1:1234/v1` to get it. Chats typed straight into LM Studio's own chat window do
+not pass through the bus and are not injected.
+
+How it works:
+
+- The context is added as a system message, or put in front of an existing first system message,
+  under the header `# A1 shared working context (solodevrico/a1-context A1.md)` and a hidden
+  marker. A conversation that already contains the block is never injected twice.
+- The file is fetched through the GitHub contents API with a 3-second timeout, warmed in the
+  background at startup, and cached for 60 seconds. After that the cached copy is still served
+  at once while a background refresh fetches the new one, so a warm cache never delays a chat.
+- If GitHub fails, the last good copy is used, from memory or from `.a1_cache.md` next to
+  `bus.py` (ignored by git, because it holds your private context). With no copy at all, the
+  chat goes ahead without A1 and a warning is logged. A1 problems never fail a chat.
+
+### Setup
+
+1. Create a [fine-grained personal access token](https://github.com/settings/personal-access-tokens/new)
+   with access to only the `a1-context` repository and **Contents: Read**.
+2. Save it as the user environment variable `A1_GITHUB_TOKEN`. On Windows the bus also reads the
+   value straight from `HKCU\Environment`, so a newly set variable works without signing out.
+   The token is never logged or returned.
+3. Start the bus as usual, for example `python bus.py --server-only`.
+
+### Configuration
+
+| Environment variable | Flag            | Default                  | Meaning                                    |
+| -------------------- | --------------- | ------------------------ | ------------------------------------------ |
+| `FFBUS_A1`           | `--no-a1`       | `1`                      | Set to `0` (or pass `--no-a1`) to turn injection off. |
+| `FFBUS_A1_REPO`      | `--a1-repo`     | `solodevrico/a1-context` | Repository that holds the file.            |
+| `FFBUS_A1_PATH`      | `--a1-path`     | `A1.md`                  | File path in the repository.               |
+| `FFBUS_A1_REF`       | `--a1-ref`      | `main`                   | Branch, tag or commit.                     |
+| `FFBUS_A1_TTL`       | `--a1-ttl`      | `60`                     | Seconds before a background refresh.       |
+| `FFBUS_A1_TIMEOUT`   |                 | `3`                      | GitHub request timeout in seconds.         |
+| `FFBUS_A1_CACHE`     |                 | `.a1_cache.md`           | Local fallback copy.                       |
+
+### Verify
+
+```bash
+curl -s http://127.0.0.1:8765/a1
+```
+
+`GET /a1` reports `enabled`, `loaded`, `bytes`, `sha` (the Git blob SHA, as GitHub shows it),
+`source`, `age_seconds`, `last_error`, `last_fetch_ms` and counters, never the content or the
+token. `GET /health` also includes `a1.enabled` and `a1.loaded`. Each chat logs a line such as
+`[BUS] CHAT -> qwen2.5-1.5b-instruct stream=False A1 injected`, and passthrough responses carry
+an `X-FF-Bus-A1` header (`injected`, `present`, `unavailable` or `off`).
 
 ## MCP adapter
 
@@ -239,12 +304,15 @@ request (see [`.github/workflows/tests.yml`](.github/workflows/tests.yml)).
 | File                       | Purpose                                                             |
 | -------------------------- | ------------------------------------------------------------------- |
 | `bus.py`                   | HTTP bus, LM Studio adapter, interactive client.                    |
+| `a1_context.py`            | Fetches, caches and injects the A1 shared working context.          |
+| `memory.py`                | Shared notes store (SQLite) behind the MCP `memory` tool.           |
 | `mcp_adapter.py`           | MCP stdio adapter (`ff_ask`, optional development tools).           |
 | `dev_bridge.py`            | Restricted development operations behind `--trusted-dev-stdio`.     |
 | `privacy_gateway.py`       | Local privacy review of private questions.                          |
 | `START_HERE.bat`           | Windows launcher for `bus.py`.                                      |
 | `README.txt`               | Original project notes.                                             |
 | `test_bus.py`              | Tests for the bus and MCP tool discovery.                           |
+| `test_a1_context.py`       | Tests for A1 fetching, caching and injection (network mocked).      |
 | `test_dev_bridge.py`       | Tests for the development tools and their trust boundary.           |
 | `test_privacy_gateway.py`  | Tests for the privacy gateway.                                      |
 
